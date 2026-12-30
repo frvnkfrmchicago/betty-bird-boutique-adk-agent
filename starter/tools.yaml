@@ -1,0 +1,34 @@
+# MCP Database Toolbox configuration for Betty's Bird Boutique.
+#
+# The Toolbox server reads this file, connects to the Cloud SQL for MySQL
+# database and serves the tools below to the agent over its HTTP API.
+# Values in ${...} come from environment variables (loaded from the .env file in
+# the project folder). ${MYSQL_PORT:3306} means "use MYSQL_PORT, or 3306 if unset".
+#
+# The schema is the one in docs/betty_db.sql: database "betty" with a table
+# "products" that has the columns product_name and price.
+
+sources:
+  betty_bird_boutique_db:
+    kind: mysql
+    host: ${MYSQL_HOST}
+    port: ${MYSQL_PORT:3306}
+    database: betty
+    user: ${MYSQL_USER}
+    password: ${MYSQL_PASSWORD}
+
+tools:
+  # Product price lookup for the root agent (loaded in agent.py through
+  # ToolboxSyncClient). The statement uses a LIKE comparison with wildcards and
+  # a positional parameter (?), so a partial product name also finds the product
+  # and the value can never be injected into the SQL.
+  get-product-price:
+    kind: mysql-sql
+    source: betty_bird_boutique_db
+    description: Returns the name and price of each product whose name contains the given text. Use it to answer questions about the price of a product sold by Betty's Bird Boutique.
+    parameters:
+      - name: product_name
+        type: string
+        description: The product name to look up, for example "Bird Seed Mix" or "Millet". Partial names are allowed.
+    statement:
+      SELECT product_name, price FROM products WHERE product_name LIKE CONCAT('%', ?, '%') ORDER BY product_name;
