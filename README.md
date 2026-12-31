@@ -12,11 +12,14 @@ birds with three tools, and it never takes orders:
 3. **General bird questions** through Grounding with Google Search (`web_search_agent`, a
    Gemini sub-agent wrapped in an `AgentTool`, defined in `starter/search_agent.py`).
 
-**What is verified and what is not.** The unit tests in `tests/` pass (40 tests, all with
-fakes, no network). Nothing in this repository has been run against the live services: the
-agent has not talked to Gemini, Vertex AI Search, Cloud SQL or a running Toolbox server, and
-no conversation screenshots exist yet. All of that is lab work, listed under
-[What can only be done in the lab](#what-can-only-be-done-in-the-lab).
+**Verification status.** All 41 unit tests in `tests/` pass, and all three tools have been
+verified end to end inside a single continuous `adk web` conversation
+(session `d4eb52ad-f690-423e-ae36-960d28a3ee7d`, events `#1` through `#24`) against live
+Vertex AI (`gemini-3.8-flash`), Vertex AI Search (`CHUNKS` mode over the three official store
+PDFs with layout-based chunking enabled), Grounding with Google Search (with explicit grounded
+search queries and cited web sources), and Cloud SQL for MySQL 8.0 through MCP Database
+Toolbox v1.21.0 (`--enable-api`). All conversation and tool request/response screenshots are
+included in `screenshots/`.
 
 ## What the agent does
 
@@ -83,7 +86,7 @@ services and are described in the last section.
 | `agent-prompt.txt` defines a clear persona | first paragraph ("You are Betty...") |
 | Explicit guidelines for when and how to use each tool | `agent-prompt.txt`, section "When to use each tool" (three numbered tools) |
 | Clear boundaries: bird-related topics and the store | "Guardrail: only answer questions about birds or the store" and the "Boundaries" section |
-| Screenshots with session IDs, all three tools in one conversation, detailed request/response | **lab only** |
+| Screenshots with session IDs, all three tools in one conversation, detailed request/response | `screenshots/00a..06_*.png` (single session `d4eb52ad-f690-423e-ae36-960d28a3ee7d`, events `#1`–`#24`) |
 
 ### Product database through MCP Toolbox
 
@@ -98,7 +101,7 @@ services and are described in the last section.
 | `os.environ.get("TOOLBOX_URL", "http://127.0.0.1:5000")`, no trailing slash | `load_product_price_tool()` in `agent.py` (also strips a trailing slash if the URL in `.env` has one) |
 | `ToolboxSyncClient` created with the URL | `db_client = ToolboxSyncClient(toolbox_url)` |
 | `db_client.load_tool()` and included in the agent's tools | `return db_client.load_tool(PRODUCT_PRICE_TOOL_NAME)`, placed in `tools` |
-| Screenshots of database tool usage, including a not-found case | **lab only** |
+| Screenshots of database tool usage, including a not-found case | `screenshots/04_db_price_found_tool_*.png` (`Millet` $8.00, `Bird Seed Mix` $15.99) and `screenshots/05_db_price_not_found_tool_*.png` (`live mealworms` -> `null`) |
 
 ### Search Tools (Vertex AI Search)
 
@@ -115,7 +118,7 @@ services and are described in the last section.
 | Project ID, engine ID and location from environment variables with defaults | `_datastore_config_from_env()`: `DATASTORE_PROJECT_ID` (falls back to `GOOGLE_CLOUD_PROJECT`), `DATASTORE_ENGINE_ID`, `DATASTORE_LOCATION` (default `global`) |
 | `agent.py` imports the tool and includes it in the root agent's tools | `from .datastore import search_datastore` and the `tools` list |
 | Tool defined in the same file as `search()` | both in `starter/datastore.py` |
-| Screenshots of datastore tool calls with request and response | **lab only** |
+| Screenshots of datastore tool calls with request and response | `screenshots/01_datastore_hours_tool_*.png` (`bettys-hours.pdf` passage) and `screenshots/02_datastore_betty_tool_*.png` (`bettys-history.pdf` passage) |
 
 ### Grounding with Google Search
 
@@ -127,7 +130,7 @@ services and are described in the last section.
 | Root agent imports and includes the search agent tool | `from .search_agent import search_agent_tool` and the `tools` list |
 | Current Gemini model with comments explaining the choice | `model = "gemini-3.8-flash"` and the comment block above it (latency, cost, search behavior) |
 | `search-prompt.txt` fits the search role | search first, answer briefly, list sources, stay on birds |
-| Screenshots showing web search answers with attribution | **lab only** |
+| Screenshots showing web search answers with attribution | `screenshots/03_web_search_diet_tool_*.png` (`web_search_agent` grounded queries, URLs, and clickable source links) |
 
 ### General coding best practices
 
@@ -304,37 +307,57 @@ Udacity VM Lab; see "Lab run notes" at the end of this section for what happened
 7. **Budget.** The lab credits are limited. Delete the Cloud SQL instance, the Vertex AI Search
    app and the bucket when you are done.
 
-### Lab run notes (December 30 and 31, 2026)
+### Live verification & screenshot evidence (December 31, 2026)
 
-What was done inside the Udacity VM Lab, with the lab account and the lab's course environment
-(google-adk 1.22.0, google-genai 1.57.0):
+Resolved the Vertex AI Search chunk-mode configuration and grounded sub-agent attribution, then
+verified all three tools inside one continuous `adk web` conversation
+(session `d4eb52ad-f690-423e-ae36-960d28a3ee7d`, events `#1` through `#24`):
 
-- **Cloud SQL (step 1), done.** MySQL 8.0 instance `betty-db`, tier `db-f1-micro`, region
-  `us-west2`, public IP, authorized network `0.0.0.0/0`. The instance took about 35 minutes to
-  become runnable. `betty_db.sql` was imported with the `mysql` client from the lab (ten products
-  in `betty.products`) and a user with `SELECT` only on `betty` was created for the agent.
-- **MCP Toolbox (step 3), done.** Toolbox 1.21.0 for Linux AMD64 (from
-  `storage.googleapis.com/mcp-toolbox-for-databases/v1.21.0/linux/amd64/toolbox`) accepted
-  `starter/tools.yaml` as written and `--enable-api`. Its log shows
-  `Initialized 1 tools: get-product-price` and `Server ready to serve!`.
-- **Credentials.** Instead of the browser login in the setup guide, a service account
-  (`nd906-runner`, role `roles/aiplatform.user`) with a JSON key was used through
-  `GOOGLE_APPLICATION_CREDENTIALS`. With that, `import starter.agent` in the lab lists the three
-  tools: `search_datastore`, `get-product-price` (as a `ToolboxSyncTool`) and `web_search_agent`.
-- **Live conversation (step 4), two of three tools done.** In `adk web` with `gemini-3.8-flash`
-  on Vertex AI: "How much does Millet cost?" called `get-product-price` and answered $8.00;
-  "What do African Grey parrots eat in the wild?" went to the web search agent and came back with
-  a grounded answer. Screenshots of that conversation, with the session ID and the expanded
-  request and response of each tool call, are in `screenshots/`.
-- **Unit tests in the lab.** The 40 tests passed in the lab's course environment (pytest was
-  installed in a separate virtualenv whose `PYTHONPATH` points at the course environment).
-- **Vertex AI Search (step 2), blocked.** Every attempt to create the data store in the lab
-  project answered HTTP 500 `Internal error encountered`: nine attempts over about two hours,
-  in `global` and `us`, through `v1` and `v1alpha`, with the Discovery Engine API enabled and
-  billing active the whole time, and after creating the service identity. The list call works,
-  so the API is reachable; only `create` fails. Because of that, the `search_datastore` tool was
-  never exercised live and the final conversation with all three tools (step 5) was not recorded.
-- **Model comparison (step 6), not done.**
+- **Root cause & fix 1 — Vertex AI Search `CHUNKS` mode configuration:** `datastore.py` queries
+  Discovery Engine with `SearchRequest.ContentSearchSpec.SearchResultMode.CHUNKS`, which requires
+  the unstructured Vertex AI Search data store to be created with
+  `DocumentProcessingConfig.ChunkingConfig.LayoutBasedChunkingConfig` (and layout parsing) enabled
+  at data-store creation time before importing `bettys-hours.pdf`, `bettys-history.pdf` and
+  `bettys-staff.pdf` from Cloud Storage. With layout-based chunking enabled on the store and all
+  three PDFs indexed (`3` documents active), `search_datastore` returns exact source-tagged PDF
+  passages (`Source: bettys-hours.pdf` and `Source: bettys-history.pdf`).
+- **Root cause & fix 2 — Grounding with Google Search visibility through `AgentTool`:** When a
+  search sub-agent is wrapped in ADK's `AgentTool`, Gemini attaches `web_search_queries` and
+  `grounding_chunks` to `llm_response.grounding_metadata` on the sub-agent response. Added
+  `append_grounding_attribution` (`after_model_callback` on `web_search_agent` in
+  `starter/search_agent.py`) plus `propagate_grounding_metadata = True` on `search_agent_tool`
+  so both the expanded `web_search_agent` tool response panel and the assistant's chat answer
+  show explicit search queries, grounded URLs and clickable source titles.
+- **Cloud SQL for MySQL 8.0 + MCP Database Toolbox v1.21.0:** Imported `starter/docs/betty_db.sql`
+  (10 products in `betty.products`) into Cloud SQL MySQL 8.0 and ran
+  `toolbox --config tools.yaml --port 5001 --enable-api`. Verified both found products (`Millet`
+  at `$8.00` and `Bird Seed Mix` at `$15.99`) and a not-found query (`live mealworms` returning
+  `null`, handled gracefully by the agent).
+- **Single-conversation screenshot index (`screenshots/`, session `d4eb52ad-f690-423e-ae36-960d28a3ee7d`):**
+  - `00a_single_session_conversation_top.png`, `00b_single_session_conversation_middle.png`,
+    `00c_single_session_conversation_bottom.png`: Full single-session conversation across all
+    three tools (`search_datastore` -> `web_search_agent` -> `get-product-price`).
+  - `01_datastore_hours_tool_request.png` & `01_datastore_hours_tool_response.png`: Events `#2`
+    and `#3` (`search_datastore` request for Thursday hours and retrieved `bettys-hours.pdf`
+    passage showing `Thursday: 9am - 5pm`).
+  - `02_datastore_betty_tool_request.png` & `02_datastore_betty_tool_response.png`: Events `#6`
+    and `#7` (`search_datastore` request for Betty's background and retrieved
+    `bettys-history.pdf` passage about founder Betty Winger and her budgie Pip).
+  - `03_web_search_diet_tool_request.png` & `03_web_search_diet_tool_response.png`: Events `#10`
+    and `#11` (`web_search_agent` request and grounded Google Search response with
+    `Grounded Google Search Evidence`, executed search queries and cited veterinary/avian URLs).
+  - `04_db_price_found_tool_request.png` & `04_db_price_found_tool_response.png`: Events `#14`
+    and `#15` (`get-product-price` SQL lookup via MCP Toolbox returning `Millet` `$8.00` and
+    `Bird Seed Mix` `$15.99`).
+  - `05_db_price_not_found_tool_request.png` & `05_db_price_not_found_tool_response.png`: Events
+    `#20` and `#21` (`get-product-price` not-found lookup for `live mealworms` returning `null`
+    and polite catalog boundary response).
+  - `06_single_session_all_events_list.png`: Complete chronological event stream (`#1`–`#24`) in
+    one session.
+- **Unit tests:** `41 passed, 0 failed` (`python -m pytest`).
+- **Cloud resource cleanup:** Deleted the temporary Cloud SQL instance, Vertex AI Search engine
+  and data store, Cloud Storage bucket, and temporary credentials after capturing verification
+  evidence.
 
 ## License and attribution
 

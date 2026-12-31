@@ -74,3 +74,31 @@ def test_search_agent_has_its_own_model_and_prompt_separate_from_the_root_agent(
     assert search_agent is not root_agent
     assert search_agent.instruction != root_agent.instruction
     assert search_agent.name != root_agent.name
+
+
+def test_search_agent_formats_and_propagates_grounding_evidence(starter_package):
+    from types import SimpleNamespace
+    from google.genai import types
+
+    mod = starter_package.search_agent
+    assert mod.search_agent_tool.propagate_grounding_metadata is True
+    assert mod.search_agent.after_model_callback is mod.append_grounding_attribution
+
+    grounding = SimpleNamespace(
+        web_search_queries=["budgie diet in captivity"],
+        grounding_chunks=[
+            SimpleNamespace(web=SimpleNamespace(title="Lafeber Vet - Budgerigar Care", uri="https://lafeber.com/vet/budgie")),
+            SimpleNamespace(web=SimpleNamespace(title="RSPCA Budgie Diet", uri="https://www.rspca.org.uk/adviceandwelfare/pets/birds/budgies/diet")),
+        ],
+    )
+    fake_response = SimpleNamespace(
+        partial=False,
+        grounding_metadata=grounding,
+        content=types.Content(role="model", parts=[types.Part.from_text(text="Budgies eat seeds, pellets and fresh greens.")]),
+    )
+    updated = mod.append_grounding_attribution(None, fake_response)
+    assert updated is fake_response
+    combined = "\n".join(p.text or "" for p in updated.content.parts)
+    assert "Grounded Google Search Evidence:" in combined
+    assert "budgie diet in captivity" in combined
+    assert "Lafeber Vet - Budgerigar Care (https://lafeber.com/vet/budgie)" in combined
