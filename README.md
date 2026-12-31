@@ -264,7 +264,8 @@ Last run of this suite while building the project (google-adk 1.35.2, google-clo
 ## What can only be done in the lab
 
 Everything below needs the live Google Cloud services of the lab account and the `adk web`
-previewer. None of it has been done while building this repository.
+previewer. The parts marked "done in the lab" were run on December 30 and 31, 2026, inside the
+Udacity VM Lab; see "Lab run notes" at the end of this section for what happened.
 
 1. **Cloud SQL for MySQL.** Create the instance in the lab's project, note its public IP, and
    connect with Cloud Shell or a SQL client. Run the official `starter/docs/betty_db.sql`: it
@@ -302,6 +303,38 @@ previewer. None of it has been done while building this repository.
    `search_agent.py` explain why `gemini-3.8-flash` is the default.
 7. **Budget.** The lab credits are limited. Delete the Cloud SQL instance, the Vertex AI Search
    app and the bucket when you are done.
+
+### Lab run notes (December 30 and 31, 2026)
+
+What was done inside the Udacity VM Lab, with the lab account and the lab's course environment
+(google-adk 1.22.0, google-genai 1.57.0):
+
+- **Cloud SQL (step 1), done.** MySQL 8.0 instance `betty-db`, tier `db-f1-micro`, region
+  `us-west2`, public IP, authorized network `0.0.0.0/0`. The instance took about 35 minutes to
+  become runnable. `betty_db.sql` was imported with the `mysql` client from the lab (ten products
+  in `betty.products`) and a user with `SELECT` only on `betty` was created for the agent.
+- **MCP Toolbox (step 3), done.** Toolbox 1.21.0 for Linux AMD64 (from
+  `storage.googleapis.com/mcp-toolbox-for-databases/v1.21.0/linux/amd64/toolbox`) accepted
+  `starter/tools.yaml` as written and `--enable-api`. Its log shows
+  `Initialized 1 tools: get-product-price` and `Server ready to serve!`.
+- **Credentials.** Instead of the browser login in the setup guide, a service account
+  (`nd906-runner`, role `roles/aiplatform.user`) with a JSON key was used through
+  `GOOGLE_APPLICATION_CREDENTIALS`. With that, `import starter.agent` in the lab lists the three
+  tools: `search_datastore`, `get-product-price` (as a `ToolboxSyncTool`) and `web_search_agent`.
+- **Live conversation (step 4), two of three tools done.** In `adk web` with `gemini-3.8-flash`
+  on Vertex AI: "How much does Millet cost?" called `get-product-price` and answered $8.00;
+  "What do African Grey parrots eat in the wild?" went to the web search agent and came back with
+  a grounded answer. Screenshots of that conversation, with the session ID and the expanded
+  request and response of each tool call, are in `screenshots/`.
+- **Unit tests in the lab.** The 40 tests passed in the lab's course environment (pytest was
+  installed in a separate virtualenv whose `PYTHONPATH` points at the course environment).
+- **Vertex AI Search (step 2), blocked.** Every attempt to create the data store in the lab
+  project answered HTTP 500 `Internal error encountered`: nine attempts over about two hours,
+  in `global` and `us`, through `v1` and `v1alpha`, with the Discovery Engine API enabled and
+  billing active the whole time, and after creating the service identity. The list call works,
+  so the API is reachable; only `create` fails. Because of that, the `search_datastore` tool was
+  never exercised live and the final conversation with all three tools (step 5) was not recorded.
+- **Model comparison (step 6), not done.**
 
 ## License and attribution
 
